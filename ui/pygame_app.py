@@ -50,7 +50,7 @@ class GomokuApp:
     def run(self) -> None:
         pygame.init()
         screen = pygame.display.set_mode((self.size_px, TOP + self.size_px))
-        pygame.display.set_caption("Caro 15x15 (PvP)")
+        pygame.display.set_caption("Gumoku AI - 15x15 (PvP)")
         font = pygame.font.SysFont("segoe ui,arial", 20)
         clock = pygame.time.Clock()
 

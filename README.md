@@ -1,4 +1,4 @@
-# Caro AI (Gomoku 15x15)
+# Gumoku AI (Gomoku 15x15)
 
 ## 1. Tạo `.venv` và cài thư viện
 

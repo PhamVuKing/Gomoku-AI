@@ -1,4 +1,4 @@
-# Kế hoạch & Báo cáo Chi tiết Tuần 1: Nền móng, Luật chơi & Baseline (Gomoku AI)
+# Kế hoạch & Báo cáo Chi tiết Tuần 1: Nền móng, Luật chơi & Baseline (Gumoku AI)
 
 ## 1. Mục tiêu Tuần 1 (Goal Description)
 Dựa trên [plan.md](plan.md), mục tiêu của **Tuần 1** là xây dựng bộ khung dự án sạch theo nguyên tắc tách biệt **Engine** và **UI** (Decoupling), đảm bảo luật **Free-style Gomoku 15×15** chính xác 100%, hoàn thiện giao diện chơi **Người vs Người** trên Pygame, và chạy được đấu trường headless đầu tiên giữa hai đối thủ mốc (`v0_random` và `v1_minimax` độ sâu 2).

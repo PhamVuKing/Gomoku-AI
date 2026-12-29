@@ -1,11 +1,13 @@
+from __future__ import annotations
 
+import argparse
 import time
 from numbers import Integral
 
-from engine.board import Board, BLACK, WHITE, EMPTY
 from ai.base_agent import BaseAgent
 from ai.bots.v0_random import V0Random
 from ai.bots.v1_minimax import V1Minimax
+from engine.board import BLACK, EMPTY, WHITE, Board
 
 
 def play_game(
@@ -113,8 +115,8 @@ def play_game(
                 "bot_stats": bot_stats
             }
 
-        # Lấy thống kê từ AI
-        stats = agent.last_stats
+        # Lấy thống kê từ AI (an toàn ngay cả với agent tối giản không có last_stats)
+        stats = getattr(agent, "last_stats", None) or {}
 
         bot_stats[current_player]["nodes"] += stats.get("nodes", 0)
 
@@ -160,9 +162,11 @@ def run_match(
     agent_a: BaseAgent,
     agent_b: BaseAgent,
     num_games: int = 50,
-    time_limit: float = 2.0
+    time_limit: float = 2.0,
+    verbose: bool = True,
+    print_summary: bool = True,
 ) -> dict:
-    """Chạy nhiều ván và tổng hợp kết quả benchmark."""
+    """Chạy nhiều ván (luân phiên Đen/Trắng) và tổng hợp kết quả benchmark."""
 
     if num_games <= 0:
         raise ValueError("num_games phải lớn hơn 0")
@@ -288,12 +292,13 @@ def run_match(
 
             errors[loser_name] += 1
 
-        print(
-            f"Ván {game_idx + 1}/{num_games}: "
-            f"Winner={winner}, "
-            f"Moves={result['moves']}, "
-            f"Reason={result['reason']}"
-        )
+        if verbose:
+            print(
+                f"Ván {game_idx + 1}/{num_games}: "
+                f"Winner={winner}, "
+                f"Moves={result['moves']}, "
+                f"Reason={result['reason']}"
+            )
 
     total_time = time.perf_counter() - total_start
 
@@ -317,7 +322,7 @@ def run_match(
         "B": total_nodes["B"] / max(total_ai_moves["B"], 1)
     }
 
-    return {
+    summary = {
         "agent_a": agent_a.name,
         "agent_b": agent_b.name,
         "num_games": num_games,
@@ -345,5 +350,115 @@ def run_match(
 
         "total_time": total_time
     }
+
+    if print_summary:
+        print_match_summary(summary)
+
+    return summary
+
+
+def print_match_summary(summary: dict) -> None:
+    """In bảng tổng kết kết quả giải đấu Arena ra terminal."""
+    num_games = summary["num_games"]
+    a_black_games = (num_games + 1) // 2
+    a_white_games = num_games // 2
+    b_black_games = a_white_games
+    b_white_games = a_black_games
+
+    wbc = summary["wins_by_color"]
+
+    print("\n========== KẾT QUẢ ARENA ==========")
+    print(f"AI A: {summary['agent_a']}")
+    print(f"AI B: {summary['agent_b']}")
+    print(f"Số ván: {num_games}")
+    print(f"A thắng: {summary['wins_a']} ({summary['winrate_a']:.2f}%)")
+    print(f"B thắng: {summary['wins_b']} ({summary['winrate_b']:.2f}%)")
+    print(f"Hòa: {summary['draws']} ({summary['drawrate']:.2f}%)")
+    print(f"Số nước trung bình/ván: {summary['average_moves']:.2f}")
+
+    print("\n========== THỐNG KÊ THẮNG THEO MÀU ==========")
+    print(f"A cầm Đen (tiên): {wbc['A_black']}/{a_black_games}")
+    print(f"A cầm Trắng (hậu): {wbc['A_white']}/{a_white_games}")
+    print(f"B cầm Đen (tiên): {wbc['B_black']}/{b_black_games}")
+    print(f"B cầm Trắng (hậu): {wbc['B_white']}/{b_white_games}")
+
+    print("\n========== THỐNG KÊ THỜI GIAN ==========")
+    print(f"Tổng thời gian Arena: {summary['total_time']:.2f}s")
+    print(
+        f"AI A: Tổng {summary['total_thinking_time']['A']:.4f}s | "
+        f"Trung bình {summary['average_thinking_time']['A']:.4f}s/nước"
+    )
+    print(
+        f"AI B: Tổng {summary['total_thinking_time']['B']:.4f}s | "
+        f"Trung bình {summary['average_thinking_time']['B']:.4f}s/nước"
+    )
+
+    print("\n========== THỐNG KÊ TÌM KIẾM ==========")
+    print(
+        f"AI A: {summary['total_ai_moves']['A']} lượt | "
+        f"Tổng node: {summary['total_nodes']['A']} | "
+        f"TB: {summary['average_nodes']['A']:.2f} node/nước | "
+        f"Max depth: {summary['max_depth']['A']}"
+    )
+    print(
+        f"AI B: {summary['total_ai_moves']['B']} lượt | "
+        f"Tổng node: {summary['total_nodes']['B']} | "
+        f"TB: {summary['average_nodes']['B']:.2f} node/nước | "
+        f"Max depth: {summary['max_depth']['B']}"
+    )
+
+    print("\n========== THỐNG KÊ LỖI ==========")
+    print(f"Lỗi A: {summary['errors']['A']} | Lỗi B: {summary['errors']['B']}")
+    print("=====================================")
+
+
+def _create_agent(
+    bot_key: str,
+    *,
+    depth: int = 2,
+    radius: int = 1,
+    seed: int | None = None,
+) -> BaseAgent:
+    """Khởi tạo bot theo tên ngắn dùng cho CLI."""
+    key = bot_key.lower()
+    if key == "v0":
+        return V0Random(seed=seed)
+    if key == "v1":
+        return V1Minimax(depth=depth, radius=radius, seed=seed)
+    raise ValueError(f"Bot không được hỗ trợ: {bot_key!r} (hỗ trợ: v0, v1)")
+
+
+def main(argv: list[str] | None = None) -> dict:
+    """Điểm khởi chạy CLI: `python -m training.arena --games 50`."""
+    parser = argparse.ArgumentParser(
+        description="Gumoku AI Headless Arena - Đánh giá & benchmark các phiên bản Bot."
+    )
+    parser.add_argument("--agent-a", default="v1", choices=("v0", "v1"), help="Bot A (mặc định: v1)")
+    parser.add_argument("--agent-b", default="v0", choices=("v0", "v1"), help="Bot B (mặc định: v0)")
+    parser.add_argument("--games", type=int, default=50, help="Tổng số ván đấu (mặc định: 50)")
+    parser.add_argument("--time-limit", type=float, default=2.0, help="Giới hạn thời gian/nước (giây)")
+    parser.add_argument("--depth", type=int, default=2, help="Độ sâu tìm kiếm cho v1 (mặc định: 2)")
+    parser.add_argument("--radius", type=int, default=1, help="Bán kính sinh nước cho v1 (mặc định: 1)")
+    parser.add_argument("--seed-a", type=int, default=1, help="Seed RNG cho Bot A (mặc định: 1)")
+    parser.add_argument("--seed-b", type=int, default=100, help="Seed RNG cho Bot B (mặc định: 100)")
+    parser.add_argument("--quiet", action="store_true", help="Ẩn log từng ván, chỉ in bảng tổng kết")
+
+    args = parser.parse_args(argv)
+
+    agent_a = _create_agent(args.agent_a, depth=args.depth, radius=args.radius, seed=args.seed_a)
+    agent_b = _create_agent(args.agent_b, depth=args.depth, radius=args.radius, seed=args.seed_b)
+
+    return run_match(
+        agent_a=agent_a,
+        agent_b=agent_b,
+        num_games=args.games,
+        time_limit=args.time_limit,
+        verbose=not args.quiet,
+        print_summary=True,
+    )
+
+
+if __name__ == "__main__":
+    main()
 
 
