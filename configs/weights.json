@@ -1,0 +1,15 @@
+{
+  "version": "manual_v2",
+  "defense_multiplier": 1.15,
+  "weights": {
+    "five": 1000000.0,
+    "open_four": 100000.0,
+    "closed_four": 12000.0,
+    "open_three": 10000.0,
+    "closed_three": 1000.0,
+    "open_two": 300.0,
+    "closed_two": 40.0,
+    "double_threat": 25000.0,
+    "center_control": 5.0
+  }
+}
